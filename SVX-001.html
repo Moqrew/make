@@ -26,6 +26,12 @@ h2{margin:0 0 12px;font-size:16px;text-transform:uppercase;letter-spacing:.04em}
 .metric small{display:block;color:var(--dim);font:10px var(--mono);letter-spacing:.08em}
 .metric strong{display:block;margin-top:5px;color:var(--cyan);font:500 17px var(--mono);overflow-wrap:anywhere}
 .unit{display:block;color:var(--dim);font:10px var(--mono)}
+.ledger{display:grid;gap:8px}
+.ledger-row{padding:11px 12px;border:1px solid var(--line);border-radius:5px;background:#070b10}
+.ledger-head{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 12px}
+.ledger-kind{color:var(--text);font:12px var(--mono)}
+.ledger-state{color:var(--gold);font:11px var(--mono)}
+.ledger-source{margin-top:5px;color:var(--muted);font-size:12px}
 .note{margin:12px 0 0;font-size:12px}
 textarea{width:100%;min-height:145px;padding:12px;background:#05080c;color:#b9f4f6;border:1px solid var(--line);border-radius:5px;font:12px/1.6 var(--mono)}
 button{padding:10px 15px;border:1px solid var(--line);background:#101820;color:var(--text);font:11px var(--mono);cursor:pointer}
@@ -68,6 +74,13 @@ footer{padding:24px;text-align:center;border-top:1px solid var(--line);color:var
       <h2>Declared dynamics</h2>
       <pre id="equations"></pre>
       <p class="note">Angles are absolute, measured from the downward vertical. Damping is interpreted as independent viscous generalized torques Q1=-c*w1 and Q2=-c*w2. This is a declared model assumption, not a property inferred from the specimen.</p>
+    </section>
+
+    <section class="panel wide">
+      <p class="tag">RECORD SEMANTICS</p>
+      <h2>Kind, epistemic state, provenance</h2>
+      <div class="ledger" id="semantics"></div>
+      <p class="note">Kind says what a record is. Epistemic state says what supports it. A derived result is not promoted to an empirical fact by presentation.</p>
     </section>
 
     <section class="panel">
@@ -125,7 +138,7 @@ footer{padding:24px;text-align:center;border-top:1px solid var(--line);color:var
     </section>
   </div>
 </main>
-<footer>STRUCTURAL VALIDITY != MODEL VALIDITY != NUMERICAL ACCURACY</footer>
+<footer>RECORD KIND != EPISTEMIC STATE · STRUCTURAL VALIDITY != MODEL VALIDITY != NUMERICAL ACCURACY</footer>
 
 <script>
 "use strict";
@@ -141,6 +154,28 @@ const HORIZON = 10;
 
 const $ = id => document.getElementById(id);
 const fmt = (x, digits=8) => Number(x).toExponential(digits - 1);
+const SEMANTICS = [
+  {
+    kind: "Specimen input",
+    state: "provided · not independently verified",
+    source: "Original JSON record entered in this page."
+  },
+  {
+    kind: "Dynamical model",
+    state: "declared · not empirically validated",
+    source: "Equations and damping interpretation shown in the Model panel."
+  },
+  {
+    kind: "Numerical diagnostic",
+    state: "derived · reproducible in this runtime",
+    source: "Fixed-step RK4; same supplied input; 10-second horizon; timestep refinement."
+  },
+  {
+    kind: "noise_base field",
+    state: "present · semantics undefined · unused",
+    source: "Preserved as input metadata; no noise process is inferred or applied."
+  }
+];
 
 $("equations").textContent =
 `State: [theta1, theta2, omega1, omega2, W_damping]
@@ -151,6 +186,30 @@ M = [[(m1+m2)l1^2, m2 l1 l2 cos(Delta)],
      [m2 l1 l2 cos(Delta), m2 l2^2]]
 Q1 = -c omega1; Q2 = -c omega2
 R(t) = E(t) - E(0) - integral(Q1 omega1 + Q2 omega2) dt`;
+
+function renderSemantics() {
+ const root = $("semantics");
+ root.textContent = "";
+ for (const item of SEMANTICS) {
+   const row = document.createElement("div");
+   row.className = "ledger-row";
+   const head = document.createElement("div");
+   head.className = "ledger-head";
+   const kind = document.createElement("strong");
+   kind.className = "ledger-kind";
+   kind.textContent = "KIND · " + item.kind;
+   const state = document.createElement("span");
+   state.className = "ledger-state";
+   state.textContent = "STATE · " + item.state;
+   const source = document.createElement("div");
+   source.className = "ledger-source";
+   source.textContent = "PROVENANCE · " + item.source;
+   head.append(kind, state);
+   row.append(head, source);
+   root.appendChild(row);
+ }
+}
+renderSemantics();
 
 function parseRecord(record) {
   if (!record || typeof record !== "object" || Array.isArray(record)) {
