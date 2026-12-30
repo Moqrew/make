@@ -1,0 +1,349 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>SVX-001 | Specimen Observatory</title>
+<style>
+:root{color-scheme:dark;--bg:#050505;--panel:#0b1118;--line:#25313d;--text:#e2e8f0;--muted:#94a3b8;--dim:#64748b;--cyan:#00e5f5;--green:#34d399;--gold:#eab85c;--red:#fb7185;--mono:ui-monospace,SFMono-Regular,Consolas,monospace;--sans:system-ui,-apple-system,"Segoe UI",sans-serif}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.55 var(--sans)}
+header{padding:22px max(18px,calc((100vw - 1180px)/2));border-bottom:1px solid var(--line);background:#080d12}
+h1{margin:0;font-size:clamp(28px,5vw,48px);letter-spacing:-.04em}
+h1 span{color:var(--cyan)}
+.lede,.note{color:var(--muted)}
+.lede{max-width:760px;margin:8px 0 0}
+main{width:min(1180px,100%);margin:auto;padding:20px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.panel{min-width:0;padding:18px;border:1px solid var(--line);border-radius:8px;background:var(--panel)}
+.wide{grid-column:1/-1}
+h2{margin:0 0 12px;font-size:16px;text-transform:uppercase;letter-spacing:.04em}
+.tag{margin:0 0 4px;color:var(--cyan);font:11px var(--mono);letter-spacing:.12em}
+.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:9px}
+.metric{padding:12px;border:1px solid var(--line);border-radius:5px;background:#070b10}
+.metric small{display:block;color:var(--dim);font:10px var(--mono);letter-spacing:.08em}
+.metric strong{display:block;margin-top:5px;color:var(--cyan);font:500 17px var(--mono);overflow-wrap:anywhere}
+.unit{display:block;color:var(--dim);font:10px var(--mono)}
+.note{margin:12px 0 0;font-size:12px}
+textarea{width:100%;min-height:145px;padding:12px;background:#05080c;color:#b9f4f6;border:1px solid var(--line);border-radius:5px;font:12px/1.6 var(--mono)}
+button{padding:10px 15px;border:1px solid var(--line);background:#101820;color:var(--text);font:11px var(--mono);cursor:pointer}
+button:hover{border-color:var(--cyan)}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.primary{background:var(--cyan);border-color:var(--cyan);color:#001014;font-weight:800}
+.status{font:12px var(--mono);color:var(--gold)}
+.status.good{color:var(--green)}.status.bad{color:var(--red)}
+.table-wrap{overflow:auto}
+table{width:100%;border-collapse:collapse;font:11px/1.5 var(--mono);white-space:nowrap}
+th,td{padding:8px;border-bottom:1px solid var(--line);text-align:right}
+th:first-child,td:first-child{text-align:left}
+th{color:var(--muted);font-weight:500}
+canvas{display:block;width:100%;height:auto;background:#05080c;border:1px solid var(--line);border-radius:5px}
+pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font:11px/1.6 var(--mono);color:#a7eaf0}
+footer{padding:24px;text-align:center;border-top:1px solid var(--line);color:var(--dim);font:10px var(--mono)}
+@media(max-width:760px){.grid{grid-template-columns:1fr}.wide{grid-column:auto}main{padding:12px}.panel{padding:14px}}
+</style>
+</head>
+<body>
+<header>
+  <h1>SVX<span>.001</span> | SPECIMEN OBSERVATORY</h1>
+  <p class="lede">Deterministic RK4 replay, energy-balance diagnostics, and timestep refinement for a double-pendulum specimen. A numerical diagnostic is not proof of physical correctness.</p>
+</header>
+<main>
+  <div class="grid">
+    <section class="panel wide">
+      <p class="tag">SPECIMEN INTAKE</p>
+      <h2>Input record</h2>
+      <textarea id="input" spellcheck="false" aria-label="Specimen JSON"></textarea>
+      <div class="actions">
+        <button class="primary" id="run">RUN DETERMINISTIC ANALYSIS</button>
+        <button id="sample">RESTORE SAMPLE</button>
+      </div>
+      <p class="note" id="status" role="status">Ready.</p>
+    </section>
+
+    <section class="panel">
+      <p class="tag">MODEL</p>
+      <h2>Declared dynamics</h2>
+      <pre id="equations"></pre>
+      <p class="note">Angles are absolute, measured from the downward vertical. Damping is interpreted as independent viscous generalized torques Q1=-c*w1 and Q2=-c*w2. This is a declared model assumption, not a property inferred from the specimen.</p>
+    </section>
+
+    <section class="panel">
+      <p class="tag">REPLAY</p>
+      <h2>Same input, same engine</h2>
+      <div class="metrics">
+        <div class="metric"><small>REPLAY MAX STATE DELTA</small><strong id="replayDelta">--</strong><span class="unit">same runtime / same inputs</span></div>
+        <div class="metric"><small>BASELINE TIMESTEP</small><strong>0.005</strong><span class="unit">seconds · classical RK4</span></div>
+        <div class="metric"><small>HORIZON</small><strong>10</strong><span class="unit">seconds</span></div>
+        <div class="metric"><small>NOISE</small><strong id="noiseState">NOT TESTED</strong><span class="unit">noise_base has no defined process</span></div>
+      </div>
+      <p class="note">Replay determinism is checked separately from physical-model validity. No noise is generated or inferred.</p>
+    </section>
+
+    <section class="panel wide">
+      <p class="tag">NUMERICAL DRIFT</p>
+      <h2>Step-halving convergence</h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr>
+            <th>dt (s)</th><th>Max |energy residual| (J)</th><th>Residual / energy scale</th>
+            <th>|d theta1| (rad)</th><th>|d theta2| (rad)</th>
+            <th>|d omega1| (rad/s)</th><th>|d omega2| (rad/s)</th>
+          </tr></thead>
+          <tbody id="convergence"></tbody>
+        </table>
+      </div>
+      <p class="note">Each row's state deltas compare its 10-second endpoint with the next finer timestep; angles use wrapped differences. These are measurements, not pass/fail scores. The residual is R=E(t)-E(0)-W_damping(t). A decreasing residual under step refinement is an internal consistency check, not an independent truth oracle.</p>
+    </section>
+
+    <section class="panel">
+      <p class="tag">STATE PROJECTION</p>
+      <h2>Bob 2 trajectory</h2>
+      <canvas id="trajectory" width="640" height="420" aria-label="Bob two trajectory projection"></canvas>
+      <p class="note">Projection of the baseline RK4 run at dt=0.005. Identical initial conditions and settings reproduce the same numerical path in this runtime.</p>
+    </section>
+
+    <section class="panel">
+      <p class="tag">ENERGY ACCOUNTING</p>
+      <h2>Baseline run</h2>
+      <div class="metrics">
+        <div class="metric"><small>INITIAL ENERGY</small><strong id="e0">--</strong><span class="unit">joules</span></div>
+        <div class="metric"><small>FINAL ENERGY</small><strong id="ef">--</strong><span class="unit">joules</span></div>
+        <div class="metric"><small>DAMPING WORK</small><strong id="work">--</strong><span class="unit">joules</span></div>
+        <div class="metric"><small>FINAL BALANCE RESIDUAL</small><strong id="residual">--</strong><span class="unit">joules</span></div>
+      </div>
+      <p class="note" id="energyNote"></p>
+    </section>
+
+    <section class="panel wide">
+      <p class="tag">PROVENANCE</p>
+      <h2>Original specimen record</h2>
+      <pre id="raw"></pre>
+      <p class="note">The original record is displayed without rewriting its string-encoded state or parameter fields. Analysis results are derived from the declared model above.</p>
+    </section>
+  </div>
+</main>
+<footer>STRUCTURAL VALIDITY != MODEL VALIDITY != NUMERICAL ACCURACY</footer>
+
+<script>
+"use strict";
+
+const SAMPLE = Object.freeze({
+  name: "CK-00176C24",
+  dimensionality: "double_pendulum",
+  initial_state: "[3.141592653589793, 0.0001, 0.0, 3.357091952658798]",
+  parameters: "{\"m1\":1.0,\"m2\":1.0,\"l1\":1.0,\"l2\":1.0,\"g\":9.81,\"damping\":0.005,\"noise_base\":0.01}"
+});
+const DT_VALUES = [0.01, 0.005, 0.0025, 0.00125];
+const HORIZON = 10;
+
+const $ = id => document.getElementById(id);
+const fmt = (x, digits=8) => Number(x).toExponential(digits - 1);
+
+$("equations").textContent =
+`State: [theta1, theta2, omega1, omega2, W_damping]
+Delta = theta1 - theta2
+M(q) q_ddot = [Q1 - (m1+m2)g l1 sin(theta1) - m2 l1 l2 sin(Delta) omega2^2,
+               Q2 - m2 g l2 sin(theta2) + m2 l1 l2 sin(Delta) omega1^2]
+M = [[(m1+m2)l1^2, m2 l1 l2 cos(Delta)],
+     [m2 l1 l2 cos(Delta), m2 l2^2]]
+Q1 = -c omega1; Q2 = -c omega2
+R(t) = E(t) - E(0) - integral(Q1 omega1 + Q2 omega2) dt`;
+
+function parseRecord(record) {
+  if (!record || typeof record !== "object" || Array.isArray(record)) {
+    throw new Error("Specimen must be a JSON object.");
+  }
+  if (typeof record.name !== "string" || !record.name.trim()) {
+    throw new Error("Specimen name is required.");
+  }
+  if (record.dimensionality !== "double_pendulum") {
+    throw new Error("Expected dimensionality 'double_pendulum'.");
+  }
+  const y = typeof record.initial_state === "string"
+    ? JSON.parse(record.initial_state) : record.initial_state;
+  const p = typeof record.parameters === "string"
+    ? JSON.parse(record.parameters) : record.parameters;
+  if (!Array.isArray(y) || y.length !== 4 || !y.every(Number.isFinite)) {
+    throw new Error("initial_state must be four finite values: [theta1, theta2, omega1, omega2].");
+  }
+  if (!p || typeof p !== "object" || Array.isArray(p)) {
+    throw new Error("parameters must be an object.");
+  }
+  for (const k of ["m1","m2","l1","l2","g","damping"]) {
+    if (!Number.isFinite(p[k])) throw new Error("Missing or non-finite parameter: " + k);
+  }
+  if (p.m1 <= 0 || p.m2 <= 0 || p.l1 <= 0 || p.l2 <= 0 || p.g <= 0 || p.damping < 0) {
+    throw new Error("Masses, lengths, and gravity must be positive; damping must be nonnegative.");
+  }
+  return {record, y, p};
+}
+
+function energy(s, p) {
+  const [a,b,u,v] = s;
+  const v1sq = p.l1*p.l1*u*u;
+  const v2sq = v1sq + p.l2*p.l2*v*v +
+    2*p.l1*p.l2*u*v*Math.cos(a-b);
+  const kinetic = 0.5*p.m1*v1sq + 0.5*p.m2*v2sq;
+  const potential = -p.g*((p.m1+p.m2)*p.l1*Math.cos(a) +
+    p.m2*p.l2*Math.cos(b));
+  return kinetic + potential;
+}
+
+function derivative(s, p) {
+  const [a,b,u,v] = s;
+  const d = a-b, sd = Math.sin(d), cd = Math.cos(d);
+  const A = (p.m1+p.m2)*p.l1*p.l1;
+  const B = p.m2*p.l1*p.l2*cd;
+  const C = p.m2*p.l2*p.l2;
+  const det = A*C-B*B;
+  if (!Number.isFinite(det) || det <= 0) throw new Error("Invalid or singular mass matrix.");
+  const q1 = -p.damping*u, q2 = -p.damping*v;
+  const r1 = q1-(p.m1+p.m2)*p.g*p.l1*Math.sin(a)-p.m2*p.l1*p.l2*sd*v*v;
+  const r2 = q2-p.m2*p.g*p.l2*Math.sin(b)+p.m2*p.l1*p.l2*sd*u*u;
+  const aa = (C*r1-B*r2)/det;
+  const ab = (A*r2-B*r1)/det;
+  const power = q1*u+q2*v;
+  return [u,v,aa,ab,power];
+}
+
+function plus(a,b,k) {
+  return a.map((x,i) => x+k*b[i]);
+}
+
+function rk4(s,h,p) {
+  const k1 = derivative(s,p);
+  const k2 = derivative(plus(s,k1,h/2),p);
+  const k3 = derivative(plus(s,k2,h/2),p);
+  const k4 = derivative(plus(s,k3,h),p);
+  return s.map((x,i) => x+h/6*(k1[i]+2*k2[i]+2*k3[i]+k4[i]));
+}
+
+function run(y,p,dt,keepPath=false) {
+  const count = Math.round(HORIZON/dt);
+  if (Math.abs(count*dt-HORIZON) > 1e-10) throw new Error("Timestep must divide the horizon.");
+  let s = [...y,0];
+  const e0 = energy(s,p);
+  if (!Number.isFinite(e0)) throw new Error("Initial energy is not finite.");
+  let maxResidual = 0;
+  const path = keepPath ? [] : null;
+  for (let i=0;i<count;i++) {
+    s = rk4(s,dt,p);
+    if (!s.every(Number.isFinite)) throw new Error("Non-finite state at t=" + ((i+1)*dt));
+    const currentEnergy = energy(s,p);
+    const r = currentEnergy-e0-s[4];
+    if (!Number.isFinite(currentEnergy) || !Number.isFinite(r)) {
+      throw new Error("Non-finite energy balance at t=" + ((i+1)*dt));
+    }
+    maxResidual = Math.max(maxResidual,Math.abs(r));
+    if (path && (i % 4 === 0 || i === count-1)) {
+      const a=s[0], b=s[1];
+      path.push({
+        x:p.l1*Math.sin(a)+p.l2*Math.sin(b),
+        y:p.l1*Math.cos(a)+p.l2*Math.cos(b)
+      });
+    }
+  }
+  return {state:s.slice(0,4), work:s[4], e0, ef:energy(s,p), maxResidual, path};
+}
+
+function wrappedAbs(x) {
+  return Math.abs(Math.atan2(Math.sin(x),Math.cos(x)));
+}
+
+function deltaState(a,b) {
+  return [
+    wrappedAbs(a[0]-b[0]),
+    wrappedAbs(a[1]-b[1]),
+    Math.abs(a[2]-b[2]),
+    Math.abs(a[3]-b[3])
+  ];
+}
+
+function analyze(specimen) {
+  const {record,y,p} = parseRecord(specimen);
+  const runs = DT_VALUES.map(dt => ({dt, ...run(y,p,dt,dt===0.005)}));
+  const baseline = runs.find(x => x.dt===0.005);
+  const replay = run(y,p,0.005);
+  const replayDelta = Math.max(...baseline.state.map((v,i)=>Math.abs(v-replay.state[i])));
+  const scale = p.g*((p.m1+p.m2)*p.l1+p.m2*p.l2)+
+    Math.abs(baseline.e0+p.g*((p.m1+p.m2)*p.l1*Math.cos(y[0])+p.m2*p.l2*Math.cos(y[1])));
+  const rows = runs.map((r,i) => {
+    const finer = runs[i+1];
+    return {
+      ...r,
+      residualShare:r.maxResidual/scale,
+      delta:finer ? deltaState(r.state,finer.state) : null
+    };
+  });
+  return {record,y,p,baseline,replayDelta,scale,rows};
+}
+
+function drawPath(path) {
+  const canvas=$("trajectory"), c=canvas.getContext("2d");
+  const w=canvas.width,h=canvas.height;
+  c.clearRect(0,0,w,h);
+  c.strokeStyle="#202b36";c.lineWidth=1;
+  for(let x=0;x<w;x+=40){c.beginPath();c.moveTo(x,0);c.lineTo(x,h);c.stroke();}
+  for(let y=0;y<h;y+=40){c.beginPath();c.moveTo(0,y);c.lineTo(w,y);c.stroke();}
+  const maxRadius=Math.max(...path.map(q=>Math.hypot(q.x,q.y)),1);
+  const s=0.42*Math.min(w,h)/maxRadius;
+  c.strokeStyle="#00e5f5";c.lineWidth=1.5;c.beginPath();
+  path.forEach((q,i)=>{
+    const x=w/2+q.x*s, y=h/2-q.y*s;
+    if(i===0)c.moveTo(x,y);else c.lineTo(x,y);
+  });
+  c.stroke();
+  c.fillStyle="#eab85c";const last=path[path.length-1];
+  if(last){c.beginPath();c.arc(w/2+last.x*s,h/2-last.y*s,4,0,Math.PI*2);c.fill();}
+}
+
+function render(result) {
+  const {record,p,baseline,replayDelta,scale,rows}=result;
+  $("status").textContent="Computed from supplied record. No external measurement or independent model comparison performed.";
+  $("status").className="note";
+  $("replayDelta").textContent=fmt(replayDelta);
+  $("noiseState").textContent=Number.isFinite(p.noise_base)?"DECLARED / UNUSED":"NOT PROVIDED";
+  $("e0").textContent=baseline.e0.toFixed(9);
+  $("ef").textContent=baseline.ef.toFixed(9);
+  $("work").textContent=baseline.work.toFixed(9);
+  $("residual").textContent=fmt(baseline.ef-baseline.e0-baseline.work);
+  $("energyNote").textContent="Baseline maximum |R| = "+fmt(baseline.maxResidual)+
+    " J; normalized by the displayed energy scale = "+fmt(baseline.maxResidual/scale)+
+    ". This measures balance under the declared equations, not agreement with physical reality.";
+  $("convergence").innerHTML="";
+  rows.forEach(r=>{
+    const tr=document.createElement("tr");
+    const vals=[
+      r.dt.toFixed(5),fmt(r.maxResidual),fmt(r.residualShare),
+      ...(r.delta ? r.delta.map(x=>fmt(x)) : ["—","—","—","—"])
+    ];
+    vals.forEach(v=>{const td=document.createElement("td");td.textContent=v;tr.appendChild(td);});
+    $("convergence").appendChild(tr);
+  });
+  $("raw").textContent=JSON.stringify(record,null,2);
+  drawPath(baseline.path);
+}
+
+function runAnalysis() {
+  $("status").textContent="Running deterministic refinement sweep…";
+  $("status").className="status";
+  try {
+    const specimen=JSON.parse($("input").value);
+    render(analyze(specimen));
+  } catch(error) {
+    $("status").textContent="Not analyzed: "+error.message;
+    $("status").className="status bad";
+    $("convergence").textContent="";
+  }
+}
+
+$("input").value=JSON.stringify(SAMPLE,null,2);
+$("run").addEventListener("click",runAnalysis);
+$("sample").addEventListener("click",()=>{$("input").value=JSON.stringify(SAMPLE,null,2);runAnalysis();});
+runAnalysis();
+</script>
+</body>
+</html>
