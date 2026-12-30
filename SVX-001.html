@@ -32,6 +32,20 @@ h2{margin:0 0 12px;font-size:16px;text-transform:uppercase;letter-spacing:.04em}
 .ledger-kind{color:var(--text);font:12px var(--mono)}
 .ledger-state{color:var(--gold);font:11px var(--mono)}
 .ledger-source{margin-top:5px;color:var(--muted);font-size:12px}
+.folio-head{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:12px}
+.folio-id{font:12px var(--mono);color:var(--muted)}
+.truth-pill{display:inline-flex;align-items:center;padding:4px 11px;border:1px dashed #e9a0c4;border-radius:999px;background:#36192c;color:#f7b8dc;font:12px var(--sans)}
+.state-chip{display:inline-flex;align-items:center;padding:4px 8px;border:1px solid #b9a0b4;border-radius:2px;background:#19141a;color:#e9a0c4;font:11px var(--mono);letter-spacing:.08em}
+.projection-stamp{display:block;width:max-content;max-width:100%;margin:12px 0;padding:5px 9px;border:1px dashed #5fa8a0;color:#8fd3ca;background:repeating-linear-gradient(135deg,rgba(95,168,160,.12) 0 5px,transparent 5px 10px);font:10px var(--mono);letter-spacing:.08em;overflow-wrap:anywhere}
+.folio-statement{margin:12px 0;font:22px/1.3 Georgia,serif}
+.obligation{padding:10px 12px;border-left:3px solid #96305f;background:#130d12;color:var(--muted);font-size:12px}
+.obligation strong{color:#f7b8dc}
+.lineage-list{display:grid;gap:8px;list-style:none;padding:0;margin:0}
+.lineage-item{display:grid;grid-template-columns:90px 1fr;gap:10px;padding:9px 10px;border-bottom:1px solid var(--line);font-size:12px}
+.lineage-item:last-child{border-bottom:0}
+.lineage-kind{font:11px var(--mono);color:var(--cyan)}
+.lineage-detail{color:var(--muted)}
+.lineage-detail strong{color:var(--text);font-weight:600}
 .note{margin:12px 0 0;font-size:12px}
 textarea{width:100%;min-height:145px;padding:12px;background:#05080c;color:#b9f4f6;border:1px solid var(--line);border-radius:5px;font:12px/1.6 var(--mono)}
 button{padding:10px 15px;border:1px solid var(--line);background:#101820;color:var(--text);font:11px var(--mono);cursor:pointer}
@@ -77,6 +91,12 @@ footer{padding:24px;text-align:center;border-top:1px solid var(--line);color:var
     </section>
 
     <section class="panel wide">
+      <p class="tag">ARCHIVE TEMPLATE 01 · SPECIMEN INDEX CARD</p>
+      <h2>Specimen identity</h2>
+      <div id="specimenCard"></div>
+    </section>
+
+    <section class="panel wide">
       <p class="tag">RECORD SEMANTICS</p>
       <h2>Kind, epistemic state, provenance</h2>
       <div class="ledger" id="semantics"></div>
@@ -84,7 +104,7 @@ footer{padding:24px;text-align:center;border-top:1px solid var(--line);color:var
     </section>
 
     <section class="panel">
-      <p class="tag">REPLAY</p>
+      <p class="tag">ARCHIVE TEMPLATE 02 · REPLAY</p>
       <h2>Same input, same engine</h2>
       <div class="metrics">
         <div class="metric"><small>REPLAY MAX STATE DELTA</small><strong id="replayDelta">--</strong><span class="unit">same runtime / same inputs</span></div>
@@ -96,7 +116,7 @@ footer{padding:24px;text-align:center;border-top:1px solid var(--line);color:var
     </section>
 
     <section class="panel wide">
-      <p class="tag">NUMERICAL DRIFT</p>
+      <p class="tag">ARCHIVE TEMPLATE 03 · NUMERICAL DRIFT</p>
       <h2>Step-halving convergence</h2>
       <div class="table-wrap">
         <table>
@@ -112,10 +132,11 @@ footer{padding:24px;text-align:center;border-top:1px solid var(--line);color:var
     </section>
 
     <section class="panel">
-      <p class="tag">STATE PROJECTION</p>
+      <p class="tag">ARCHIVE TEMPLATE 02 · STATE PROJECTION</p>
       <h2>Bob 2 trajectory</h2>
+      <div class="projection-stamp" id="projectionStamp">NON-CANONICAL PROJECTION · DERIVED FROM --</div>
       <canvas id="trajectory" width="640" height="420" aria-label="Bob two trajectory projection"></canvas>
-      <p class="note">Projection of the baseline RK4 run at dt=0.005. Identical initial conditions and settings reproduce the same numerical path in this runtime.</p>
+      <p class="note">Projection of the baseline RK4 run at dt=0.005. It is a view of the derived trajectory, not the canonical record or proof of the model.</p>
     </section>
 
     <section class="panel">
@@ -131,7 +152,14 @@ footer{padding:24px;text-align:center;border-top:1px solid var(--line);color:var
     </section>
 
     <section class="panel wide">
-      <p class="tag">PROVENANCE</p>
+      <p class="tag">ARCHIVE TEMPLATE 04 · LINEAGE / EVENT STRIP</p>
+      <h2>Known record history</h2>
+      <ul class="lineage-list" id="lineage"></ul>
+      <p class="note">This page does not have the archive's parent links, event sequence, or hash-chain receipt. The strip shows only events visible in this local analysis session; it does not assert verified lineage.</p>
+    </section>
+
+    <section class="panel wide">
+      <p class="tag">SOURCE RECORD</p>
       <h2>Original specimen record</h2>
       <pre id="raw"></pre>
       <p class="note">The original record is displayed without rewriting its string-encoded state or parameter fields. Analysis results are derived from the declared model above.</p>
@@ -210,6 +238,69 @@ function renderSemantics() {
  }
 }
 renderSemantics();
+
+function addLineageEvent(kind, detail) {
+  const row = document.createElement("li");
+  row.className = "lineage-item";
+  const label = document.createElement("span");
+  label.className = "lineage-kind";
+  label.textContent = kind;
+  const text = document.createElement("span");
+  text.className = "lineage-detail";
+  text.textContent = detail;
+  row.append(label, text);
+  $("lineage").appendChild(row);
+}
+
+function renderSpecimenCard(record, result) {
+  const root = $("specimenCard");
+  root.textContent = "";
+  const head = document.createElement("div");
+  head.className = "folio-head";
+  const identity = document.createElement("span");
+  identity.className = "folio-id";
+  identity.textContent = (record.name || "(unnamed)") + " · version not supplied";
+  const axes = document.createElement("div");
+  const truth = document.createElement("span");
+  truth.className = "truth-pill";
+  truth.textContent = result
+    ? "Simulation · modelled, not observed"
+    : "Unknown · no result available";
+  const state = document.createElement("span");
+  state.className = "state-chip";
+  state.textContent = result ? "SIMULATED" : "UNKNOWN";
+  axes.append(truth, document.createTextNode(" "), state);
+  head.append(identity, axes);
+  root.appendChild(head);
+
+  const stamp = document.createElement("div");
+  stamp.className = "projection-stamp";
+  stamp.textContent = "NON-CANONICAL · PROJECTION OF " + (record.name || "(unnamed)");
+  root.appendChild(stamp);
+
+  const statement = document.createElement("p");
+  statement.className = "folio-statement";
+  statement.textContent = "Double-pendulum trajectory under the declared local model.";
+  root.appendChild(statement);
+
+  const obligation = document.createElement("div");
+  obligation.className = "obligation";
+  const label = document.createElement("strong");
+  label.textContent = result ? "Simulation obligation · " : "Unknown · ";
+  const body = document.createElement("span");
+  body.textContent = result
+    ? "retain model identity, initial state, parameters, integrator, timestep, and horizon. This record supplies inputs; this page declares the model and run settings."
+    : "The input could not be analyzed. Provide a valid specimen record to produce a modelled trajectory.";
+  obligation.append(label, body);
+  root.appendChild(obligation);
+
+  addLineageEvent("INPUT", "Specimen record supplied to this local page; source identity beyond the record is not established.");
+  addLineageEvent("MODEL", "Trajectory derived with the declared double-pendulum equations and independent viscous torque assumption.");
+  addLineageEvent("RUN", result
+    ? "Deterministic RK4 replay and timestep-refinement sweep computed in this page."
+    : "Analysis unavailable; no trajectory or derived diagnostics produced.");
+  addLineageEvent("LINEAGE", "Parent record, archive event ID, sequence, and cryptographic chain are not supplied.");
+}
 
 function parseRecord(record) {
   if (!record || typeof record !== "object" || Array.isArray(record)) {
@@ -361,6 +452,7 @@ function drawPath(path) {
 
 function render(result) {
   const {record,p,baseline,replayDelta,scale,rows}=result;
+  renderSpecimenCard(record, true);
   $("status").textContent="Computed from supplied record. No external measurement or independent model comparison performed.";
   $("status").className="note";
   $("replayDelta").textContent=fmt(replayDelta);
@@ -383,6 +475,7 @@ function render(result) {
     $("convergence").appendChild(tr);
   });
   $("raw").textContent=JSON.stringify(record,null,2);
+  $("projectionStamp").textContent="NON-CANONICAL PROJECTION · DERIVED FROM " + (record.name || "(unnamed)") + " · RK4 dt=0.005 s";
   drawPath(baseline.path);
 }
 
@@ -393,6 +486,7 @@ function runAnalysis() {
     const specimen=JSON.parse($("input").value);
     render(analyze(specimen));
   } catch(error) {
+    renderSpecimenCard({name:"(input not analyzed)"}, false);
     $("status").textContent="Not analyzed: "+error.message;
     $("status").className="status bad";
     $("convergence").textContent="";
